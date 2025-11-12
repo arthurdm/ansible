@@ -1,0 +1,23 @@
+- name: Increase MQ queue depth
+  hosts: all
+  become: yes
+  tasks:
+    - name: Check current MQ queue depth
+      command: "cat /sys/class/net/{{ ansible_default_ipv4.interface }}/queues/rx-*/rps_cpus"
+      register: current_queue_depth
+      changed_when: false
+
+    - name: Display current MQ queue depth
+      debug:
+        var: current_queue_depth.stdout_lines
+
+    - name: Increase MQ queue depth
+      command: "echo 4096 > /sys/class/net/{{ ansible_default_ipv4.interface }}/queues/rx-*/rps_cpus"
+      when: current_queue_depth.stdout | int < 4096
+      notify: Restart network service
+
+  handlers:
+    - name: Restart network service
+      service:
+        name: network
+        state: restarted
